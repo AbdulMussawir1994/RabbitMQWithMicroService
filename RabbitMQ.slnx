@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="OrderAPI/OrderAPI.csproj" />
+  <Project Path="PaymentBackgroundService/PaymentBackgroundService.csproj" />
+  <Project Path="RabbitMQ/RabbitMQ.csproj" />
+</Solution>
