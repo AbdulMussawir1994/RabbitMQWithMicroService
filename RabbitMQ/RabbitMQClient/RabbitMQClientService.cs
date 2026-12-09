@@ -28,7 +28,6 @@ public class RabbitMQClientService(RabbitMQConfigurations configurations) : IAsy
 
     private IConnection? _connection;
     private IChannel? _publisherChannel;
-    private bool _queuesDeclared;
     private int _disposed;
 
     public async Task<IChannel> CreateChannelAsync(bool publisherConfirms, CancellationToken token = default)
@@ -47,11 +46,7 @@ public class RabbitMQClientService(RabbitMQConfigurations configurations) : IAsy
 
             try
             {
-                if (!_queuesDeclared)
-                {
-                    await DeclareQueuesAsync(channel, token);
-                    _queuesDeclared = true;
-                }
+                await DeclareQueuesAsync(channel, token);
 
                 return channel;
             }
@@ -75,7 +70,6 @@ public class RabbitMQClientService(RabbitMQConfigurations configurations) : IAsy
         var previousConnection = _connection;
 
         _connection = null;
-        _queuesDeclared = false;
 
         if (previousConnection is not null)
         {
@@ -162,10 +156,7 @@ public class RabbitMQClientService(RabbitMQConfigurations configurations) : IAsy
         }
     }
 
-    private void ThrowIfDisposed()
-    {
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-    }
+    private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
 
     public async ValueTask DisposeAsync()
     {
@@ -189,7 +180,6 @@ public class RabbitMQClientService(RabbitMQConfigurations configurations) : IAsy
                     var connection = _connection;
 
                     _connection = null;
-                    _queuesDeclared = false;
 
                     if (connection is not null)
                     {
@@ -206,7 +196,5 @@ public class RabbitMQClientService(RabbitMQConfigurations configurations) : IAsy
         {
             _publishLock.Release();
         }
-        _connectionLock.Dispose();
-        _publishLock.Dispose();
     }
 }

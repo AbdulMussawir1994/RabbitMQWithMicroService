@@ -7,7 +7,7 @@ using RabbitMQ.Models;
 
 namespace PaymentBackgroundService.EmailService;
 
-public class EmailSender(IOptions<EmailOptions> options, ILogger<EmailSender> logger) : IAsyncDisposable
+public class EmailSender(IOptions<EmailOptions> options, ILogger<EmailSender> logger) : IEmailSender, IAsyncDisposable
 {
     private readonly EmailOptions _options = options.Value;
     private readonly SemaphoreSlim _smtpLock = new(1, 1);
@@ -26,9 +26,7 @@ public class EmailSender(IOptions<EmailOptions> options, ILogger<EmailSender> lo
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(token);
 
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(_options.TimeoutSeconds));
-
         var cancellationToken = timeoutCts.Token;
-
         await _smtpLock.WaitAsync(cancellationToken);
 
         try
@@ -36,20 +34,15 @@ public class EmailSender(IOptions<EmailOptions> options, ILogger<EmailSender> lo
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             var client = await GetConnectedClientAsync(cancellationToken);
-
             await client.SendAsync(message, cancellationToken);
 
             logger.LogInformation("Email accepted by Brevo for order {OrderId}.", order.OrderId);
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-            ResetConnection();
-            throw;
-        }
         catch (Exception ex)
         {
             ResetConnection();
-            logger.LogError(ex, "SMTP email request failed for order {OrderId}.", order.OrderId);
+            if (ex is not OperationCanceledException || !token.IsCancellationRequested)
+                logger.LogError(ex, "SMTP email request failed for order {OrderId}.", order.OrderId);
             throw;
         }
         finally
@@ -75,15 +68,10 @@ public class EmailSender(IOptions<EmailOptions> options, ILogger<EmailSender> lo
     private async Task<SmtpClient> GetConnectedClientAsync(CancellationToken token)
     {
         if (_smtpClient is { IsConnected: true, IsAuthenticated: true })
-        {
             return _smtpClient;
-        }
 
         ResetConnection();
-        _smtpClient = new SmtpClient
-        {
-            Timeout = checked(_options.TimeoutSeconds * 1000)
-        };
+        _smtpClient = new SmtpClient { Timeout = checked(_options.TimeoutSeconds * 1000) };
 
         await _smtpClient.ConnectAsync(_options.Host, _options.Port, SecureSocketOptions.StartTls, token);
         await _smtpClient.AuthenticateAsync(_options.Username, _options.SmtpKey, token);
@@ -108,18 +96,17 @@ public class EmailSender(IOptions<EmailOptions> options, ILogger<EmailSender> lo
 
             _disposed = true;
 
-            if (_smtpClient is { IsConnected: true })
-            {
-                using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            if (_smtpClient is not { IsConnected: true })
+                return;
 
-                try
-                {
-                    await _smtpClient.DisconnectAsync(quit: true, cancellationToken: timeoutCts.Token);
-                }
-                catch (Exception ex)
-                {
-                    logger.LogDebug(ex, "SMTP graceful disconnect failed.");
-                }
+            using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try
+            {
+                await _smtpClient.DisconnectAsync(quit: true, cancellationToken: timeoutCts.Token);
+            }
+            catch (Exception ex)
+            {
+                logger.LogDebug(ex, "SMTP graceful disconnect failed.");
             }
         }
         finally

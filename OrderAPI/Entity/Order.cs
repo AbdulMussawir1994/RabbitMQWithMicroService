@@ -1,8 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations.Schema;
+﻿namespace OrderAPI.Entity;
 
-namespace OrderAPI.Entity;
-
-[Table("Order", Schema = "dbo")]
 public class Order
 {
     public Guid OrderId { get; set; }

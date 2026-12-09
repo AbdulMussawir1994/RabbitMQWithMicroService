@@ -1,6 +1,6 @@
 ﻿namespace PaymentBackgroundService.Entity;
 
-public sealed class Payment
+public class Payment
 {
     public int Id { get; set; }
 

@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Design;
 
 namespace OrderAPI.DataContextDb;
 
-public sealed class DataContextFactory : IDesignTimeDbContextFactory<OrderDbContext>
+public class DataContextFactory : IDesignTimeDbContextFactory<OrderDbContext>
 {
     public OrderDbContext CreateDbContext(string[] args)
     {

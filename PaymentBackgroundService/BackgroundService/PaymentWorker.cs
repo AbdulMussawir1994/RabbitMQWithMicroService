@@ -1,7 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
-using PaymentBackgroundService.DataContextDb;
-using PaymentBackgroundService.EmailService;
-using PaymentBackgroundService.Entity;
+﻿using PaymentBackgroundService.EmailService;
+using PaymentBackgroundService.Repository;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 using RabbitMQ.Models;
@@ -10,7 +8,8 @@ using System.Text.Json;
 
 namespace PaymentBackgroundService.Workers;
 
-public sealed class PaymentWorker(RabbitMQClientService rabbitMq, IServiceScopeFactory scopes, ILogger<PaymentWorker> logger) : BackgroundService
+public class PaymentWorker(RabbitMQClientService rabbitMq, IServiceScopeFactory scopes,
+    ILogger<PaymentWorker> logger) : BackgroundService
 {
     private const ushort PrefetchCount = 8;
     private static readonly TimeSpan InitialRetryDelay = TimeSpan.FromSeconds(2);
@@ -161,22 +160,9 @@ public sealed class PaymentWorker(RabbitMQClientService rabbitMq, IServiceScopeF
     private async Task ProcessAsync(OrderCreatedDto order, CancellationToken token)
     {
         await using var scope = scopes.CreateAsyncScope();
-
-        var db = scope.ServiceProvider.GetRequiredService<PaymentDbContext>();
-
-        var payment = await db.Payments.FirstOrDefaultAsync(x => x.OrderId == order.OrderId, token);
-
-        if (payment is null)
-        {
-            payment = new Payment
-            {
-                OrderId = order.OrderId,
-                TotalAmount = order.TotalAmount
-            };
-
-            db.Payments.Add(payment);
-            await db.SaveChangesAsync(token);
-        }
+        var service = scope.ServiceProvider.GetRequiredService<IPaymentServiceLayer>();
+        var emailSender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
+        var payment = await service.PaymentCreatedAsync(order, token);
 
         if (payment.EmailSent)
         {
@@ -184,12 +170,8 @@ public sealed class PaymentWorker(RabbitMQClientService rabbitMq, IServiceScopeF
             return;
         }
 
-        var emailSender = scope.ServiceProvider.GetRequiredService<EmailSender>();
-
         await emailSender.SendAsync(order, token);
-        payment.EmailSent = true;
-
-        await db.SaveChangesAsync(token);
+        await service.EmailFlagUpdate(true, order.OrderId, token);
 
         logger.LogInformation("Payment and email completed for order {OrderId}.", order.OrderId);
     }

@@ -21,9 +21,8 @@ public class OrderServiceLayer(OrderDbContext _dbContext, RabbitMQClientService 
         };
 
         _dbContext.Orders.Add(newOrder);
-        var saveOrder = await _dbContext.SaveChangesAsync(token) > 0;
 
-        if (saveOrder)
+        if (await _dbContext.SaveChangesAsync(token) > 0)
         {
             await _rabbitMQClientService.PublishAsync(new OrderCreatedDto(newOrder.OrderId, newOrder.CustomerEmail, newOrder.TotalAmount), token);
         }
@@ -35,23 +34,7 @@ public class OrderServiceLayer(OrderDbContext _dbContext, RabbitMQClientService 
         return newOrder;
     }
 
-    public async Task<Order> GetOrderByIdAsync(Guid orderId, CancellationToken token)
-    {
-        var order = await _dbContext.Orders.AsNoTracking().Where(x => x.OrderId == orderId).FirstOrDefaultAsync(token);
-
-        if (order is null)
-        {
-            return new Order
-            {
-                OrderId = orderId,
-                CustomerName = string.Empty,
-                CustomerEmail = string.Empty,
-                TotalAmount = 0,
-                Message = "Order not found",
-                CreateDate = DateTime.UtcNow
-            };
-        }
-
-        return order;
-    }
+    public async Task<Order> GetOrderByIdAsync(Guid orderId, CancellationToken token) =>
+        await _dbContext.Orders.AsNoTracking().FirstOrDefaultAsync(x => x.OrderId == orderId, token)
+        ?? new Order { OrderId = orderId, Message = "Order not found", CreateDate = DateTime.Now };
 }
