@@ -10,4 +10,4 @@ public class Order
     public DateTime CreateDate { get; set; } = DateTime.Now;
 }
 
-public record OrderRequestDto(string CustomerName, string CustomerEmail, decimal TotalAmount);
+public record OrderRequestDto(string CustomerName, string CustomerEmail, decimal TotalAmount, bool DeliveryStatus);

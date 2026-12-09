@@ -18,9 +18,12 @@ public class PaymentServiceLayer(PaymentDbContext _dbContext) : IPaymentServiceL
         await _dbContext.SaveChangesAsync(token);
     }
 
-    public async Task<Payment> PaymentCreatedAsync(OrderCreatedDto order, CancellationToken token)
+    public async Task<bool> PaymentCreatedAsync(OrderCreatedDto order, CancellationToken token)
     {
-        var payment = await _dbContext.Payments.AsNoTracking().Where(x => x.OrderId == order.OrderId).FirstOrDefaultAsync(token);
+        if (!order.DeliveryStatus)
+            return false;
+
+        var payment = await _dbContext.Payments.Where(x => x.OrderId == order.OrderId).FirstOrDefaultAsync(token);
 
         if (payment is null)
         {
@@ -31,10 +34,10 @@ public class PaymentServiceLayer(PaymentDbContext _dbContext) : IPaymentServiceL
             };
 
             _dbContext.Payments.Add(payment);
-            await _dbContext.SaveChangesAsync(token);
+            return await _dbContext.SaveChangesAsync(token) > 0;
         }
 
-        return payment;
+        return false;
     }
 
 

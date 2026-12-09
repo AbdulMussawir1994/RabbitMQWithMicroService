@@ -4,5 +4,5 @@ namespace PaymentBackgroundService.EmailService;
 
 public interface IEmailSender
 {
-    Task SendAsync(OrderCreatedDto order, CancellationToken token = default);
+    Task SendAsync(OrderCreatedDto order, bool paymentSucceeded, CancellationToken token = default);
 }

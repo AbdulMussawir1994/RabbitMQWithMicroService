@@ -14,7 +14,7 @@ public class EmailSender(IOptions<EmailOptions> options, ILogger<EmailSender> lo
     private SmtpClient? _smtpClient;
     private bool _disposed;
 
-    public async Task SendAsync(OrderCreatedDto order, CancellationToken token = default)
+    public async Task SendAsync(OrderCreatedDto order, bool paymentSucceeded, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(order);
         token.ThrowIfCancellationRequested();
@@ -22,7 +22,7 @@ public class EmailSender(IOptions<EmailOptions> options, ILogger<EmailSender> lo
         if (string.IsNullOrWhiteSpace(order.CustomerEmail))
             throw new ArgumentException("Customer email is required.", nameof(order));
 
-        using var message = CreateMessage(order);
+        using var message = CreateMessage(order, paymentSucceeded);
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(token);
 
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(_options.TimeoutSeconds));
@@ -51,17 +51,23 @@ public class EmailSender(IOptions<EmailOptions> options, ILogger<EmailSender> lo
         }
     }
 
-    private MimeMessage CreateMessage(OrderCreatedDto order)
+    private MimeMessage CreateMessage(OrderCreatedDto order, bool paymentSucceeded)
     {
         var message = new MimeMessage();
 
         message.From.Add(new MailboxAddress(_options.SenderName, _options.SenderEmail));
         message.To.Add(MailboxAddress.Parse(order.CustomerEmail.Trim()));
-        message.Subject = $"Payment received for order {order.OrderId}";
+        message.Subject = paymentSucceeded
+            ? $"Payment received for order {order.OrderId}"
+            : $"Payment processing issue for order {order.OrderId}";
+
         message.Body = new TextPart("plain")
         {
-            Text = FormattableString.Invariant($"Payment of {order.TotalAmount:0.00} was recorded for your order {order.OrderId}.")
+            Text = paymentSucceeded
+                ? $"Your Payment {order.TotalAmount:0.00} has been received for order {order.OrderId}."
+                : $"Payment processing could not be completed for order {order.OrderId}. Please contact support."
         };
+
         return message;
     }
 

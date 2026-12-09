@@ -24,7 +24,7 @@ public class OrderServiceLayer(OrderDbContext _dbContext, RabbitMQClientService 
 
         if (await _dbContext.SaveChangesAsync(token) > 0)
         {
-            await _rabbitMQClientService.PublishAsync(new OrderCreatedDto(newOrder.OrderId, newOrder.CustomerEmail, newOrder.TotalAmount), token);
+            await _rabbitMQClientService.PublishAsync(new OrderCreatedDto(newOrder.OrderId, newOrder.CustomerEmail, newOrder.TotalAmount, order.DeliveryStatus), token);
         }
         else
         {

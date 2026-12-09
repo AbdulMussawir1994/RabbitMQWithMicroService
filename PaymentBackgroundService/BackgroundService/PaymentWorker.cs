@@ -164,16 +164,17 @@ public class PaymentWorker(RabbitMQClientService rabbitMq, IServiceScopeFactory 
         var emailSender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
         var payment = await service.PaymentCreatedAsync(order, token);
 
-        if (payment.EmailSent)
+        if (payment)
         {
+            await emailSender.SendAsync(order, true, token);
+            await service.EmailFlagUpdate(true, order.OrderId, token);
             logger.LogDebug("Order {OrderId} has already been processed.", order.OrderId);
+            logger.LogInformation("Payment and email completed for order {OrderId}.", order.OrderId);
             return;
         }
 
-        await emailSender.SendAsync(order, token);
-        await service.EmailFlagUpdate(true, order.OrderId, token);
-
-        logger.LogInformation("Payment and email completed for order {OrderId}.", order.OrderId);
+        await emailSender.SendAsync(order, false, token);
+        logger.LogInformation("Payment has been failed for order {OrderId}.", order.OrderId);
     }
 
     private async Task CancelConsumerAsync(IChannel channel, string consumerTag)
