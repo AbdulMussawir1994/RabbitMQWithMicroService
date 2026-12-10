@@ -25,21 +25,12 @@ builder.Services.AddHostedService<PaymentWorker>();
 
 builder.Services.AddOptions<EmailOptions>()
     .BindConfiguration(EmailOptions.SectionName)
-    .Validate(x => !string.IsNullOrWhiteSpace(x.Host), "SMTP Host is required.")
-    .Validate(x => x.Port is > 0 and <= 65535, "Invalid SMTP Port.")
-    .Validate(x => !string.IsNullOrWhiteSpace(x.Username), "SMTP Username is required.")
-    .Validate(x => !string.IsNullOrWhiteSpace(x.SmtpKey), "SMTP Key is required.")
-    .Validate(x => !string.IsNullOrWhiteSpace(x.SenderEmail), "Sender Email is required.")
-    .Validate(x => x.TimeoutSeconds is > 0 and <= 300, "Invalid SMTP Timeout.")
     .ValidateOnStart();
 
 builder.Services.AddTransient<IEmailSender, EmailSender>();
 builder.Services.AddScoped<IPaymentServiceLayer, PaymentServiceLayer>();
 
 builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(30));
+
 var host = builder.Build();
-//await using (var scope = host.Services.CreateAsyncScope())
-//{
-//    await scope.ServiceProvider.GetRequiredService<PaymentDbContext>().InitializeDatabaseAsync();
-//}
 await host.RunAsync();
