@@ -6,22 +6,46 @@ using OrderAPI.Entity;
 
 namespace OrderAPI.DataContextDb;
 
-public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContext(options)
+public class OrderDbContext : DbContext
 {
+    public OrderDbContext(DbContextOptions<OrderDbContext> options) : base(options)
+    {
+        try
+        {
+            var databaseCreator = Database.GetService<IDatabaseCreator>() as RelationalDatabaseCreator;
+
+            if (databaseCreator is not null)
+            {
+                if (!databaseCreator.CanConnect())
+                {
+                    databaseCreator.Create();
+                }
+
+                if (!databaseCreator.HasTables())
+                {
+                    databaseCreator.CreateTables();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Some thing issue in database creating", ex.Message);
+        }
+    }
     public DbSet<Order> Orders => Set<Order>();
 
-    public async Task InitializeDatabaseAsync(CancellationToken token = default)
-    {
-        var creator = Database.GetService<IRelationalDatabaseCreator>();
-        if (!await creator.ExistsAsync(token))
-            await creator.CreateAsync(token);
+    //public async Task InitializeDatabaseAsync(CancellationToken token = default)
+    //{
+    //    var creator = Database.GetService<IRelationalDatabaseCreator>();
+    //    if (!await creator.ExistsAsync(token))
+    //        await creator.CreateAsync(token);
 
-        var exists = await Database.SqlQueryRaw<int>(
-            "SELECT COUNT(*) AS [Value] FROM sys.tables WHERE object_id = OBJECT_ID(N'dbo.Orders', N'U')")
-            .SingleAsync(token);
-        if (exists == 0)
-            await creator.CreateTablesAsync(token);
-    }
+    //    var exists = await Database.SqlQueryRaw<int>(
+    //        "SELECT COUNT(*) AS [Value] FROM sys.tables WHERE object_id = OBJECT_ID(N'dbo.Orders', N'U')")
+    //        .SingleAsync(token);
+    //    if (exists == 0)
+    //        await creator.CreateTablesAsync(token);
+    //}
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -38,8 +38,8 @@ builder.Services.AddScoped<IPaymentServiceLayer, PaymentServiceLayer>();
 
 builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(30));
 var host = builder.Build();
-await using (var scope = host.Services.CreateAsyncScope())
-{
-    await scope.ServiceProvider.GetRequiredService<PaymentDbContext>().InitializeDatabaseAsync();
-}
+//await using (var scope = host.Services.CreateAsyncScope())
+//{
+//    await scope.ServiceProvider.GetRequiredService<PaymentDbContext>().InitializeDatabaseAsync();
+//}
 await host.RunAsync();

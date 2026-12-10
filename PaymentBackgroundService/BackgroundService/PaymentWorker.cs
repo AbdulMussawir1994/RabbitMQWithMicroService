@@ -8,7 +8,7 @@ using System.Text.Json;
 
 namespace PaymentBackgroundService.Workers;
 
-public class PaymentWorker(RabbitMQClientService rabbitMq, IServiceScopeFactory scopes,
+public class PaymentWorker(RabbitMQClientService rabbitMq, /*IServiceScopeFactory scopes,*/ IEmailSender emailService, IPaymentServiceLayer paymentService,
     ILogger<PaymentWorker> logger) : BackgroundService
 {
     private const ushort PrefetchCount = 8;
@@ -159,9 +159,9 @@ public class PaymentWorker(RabbitMQClientService rabbitMq, IServiceScopeFactory 
 
     private async Task ProcessAsync(OrderCreatedDto order, CancellationToken token)
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<IPaymentServiceLayer>();
-        var emailSender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
+        //await using var scope = scopes.CreateAsyncScope();
+        var service = paymentService;
+        var emailSender = emailService;
         var payment = await service.PaymentCreatedAsync(order, token);
 
         if (payment)
